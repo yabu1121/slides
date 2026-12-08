@@ -48,7 +48,15 @@ const PORTFOLIO_URL = process.env.NEXT_PUBLIC_PORTFOLIO_URL ?? 'https://www.y4bu
 // 著作権表示の年。ビルド時刻に依らせない（焼かれた年で固定されるため）
 const COPYRIGHT_YEAR = 2026
 
+import { readFileSync } from 'node:fs'
 import { consentSnippet, insightsSnippet } from './consent-snippet.mjs'
+
+/*
+ * 3 サイト共通の骨組み（上の帯・面の幅・表題・動き）。
+ * portfolio / blog と同じファイルを styles/ に置いてあり、そのまま <style> に埋める。
+ * 一覧は 1 枚の HTML なので、別ファイルにして要求を 1 つ増やすより埋めた方が速い。
+ */
+const SHELL_CSS = readFileSync(new URL('../styles/site-shell.css', import.meta.url), 'utf8')
 
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -158,13 +166,12 @@ export const renderIndex = (decks) => `<!doctype html>
 
 /* 地。デッキと同じ方眼紙 */
 /*
- * 縦の flex にして .wrap を伸ばす。これでデッキが少なくても
+ * 縦の flex にして main を伸ばす。これでデッキが少なくても
  * フッターが画面の一番下に着く。
- * 下の余白（以前の padding-bottom: 120px）はフッターが受け持つ。
+ * 左右の余白と面の幅は .s-shell（site-shell.css）が持つ。
  */
 body {
   margin: 0;
-  padding: 0 20px;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -180,40 +187,14 @@ body {
   background-size: 140px 140px, 140px 140px, 28px 28px, 28px 28px;
 }
 
-/* 表紙の外周の帯を上辺だけ借りる */
-body::before {
-  content: "";
-  position: fixed; inset: 0 0 auto 0; height: 6px; z-index: 2;
-  background: linear-gradient(90deg, var(--c-cover-band), var(--c-accent), var(--c-cover-band));
-}
+/* ---- 共通の骨組み（site-shell.css） ------------------------------- */
+${SHELL_CSS}
 
 /*
- * 面の幅。**一覧とフッターで同じ値を使う。**
- * デッキを横に 6 枚並べたいので、820px から広げてある。
- *
- * **width: 100% が要る。** body を縦の flex にしたので、margin: 0 auto を
- * 持つ子は交差軸で伸びず、中身なりの幅（実測 532px）に縮んでいた。
- * 100% で一度いっぱいに広げてから max-width で止める。
+ * 面。**flex: 1 が要る。** body を縦の flex にしたので、ここが伸びて
+ * フッターを下まで押す。
  */
-:root { --w: 1240px; }
-.wrap { width: 100%; max-width: var(--w); margin: 0 auto; flex: 1 0 auto; }
-
-/* ---- 表題 ------------------------------------------------------- */
-header { position: relative; padding: 96px 0 56px; }
-
-/* マスコット。表題の右に 1 つだけ。増やすと方眼の上が散らかる */
-header .mascot { position: absolute; right: 0; top: 76px; width: 96px; height: auto; }
-@media (max-width: 560px) { header .mascot { width: 68px; top: 40px; } }
-
-h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(40px, 9vw, 68px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-h1 .jp { font-weight: 900; font-size: 0.42em; letter-spacing: 0.04em; display: block; margin-top: 10px; color: var(--c-ink-2); }
+main.s-shell { flex: 1 0 auto; padding-bottom: 96px; }
 
 /* ---- カード ----------------------------------------------------- */
 /*
@@ -221,12 +202,12 @@ h1 .jp { font-weight: 900; font-size: 0.42em; letter-spacing: 0.04em; display: b
  * 横長に置くと数が増えるほど画面を送るだけになる。
  * 1 枚の幅は 240px から。入るだけ並べて、余りは伸ばす。
  */
-ul { list-style: none; margin: 0; padding: 0; }
 #decks {
+  list-style: none; margin: 0; padding: 0;
   display: grid;
-  /* 1 枚 170px から。面が 1240px なので広い画面で 6 枚並ぶ */
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 20px 14px;
+  /* 1 枚 220px から。面が 72rem なので広い画面で 4 枚並ぶ。表紙の字が読める大きさ */
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 28px 20px;
 }
 
 .card {
@@ -252,11 +233,16 @@ ul { list-style: none; margin: 0; padding: 0; }
     linear-gradient(90deg, var(--c-grid) 1px, transparent 1px);
   background-size: 28px 28px, 28px 28px;
   border: 1px solid var(--c-border);
-  transition: border-color .18s;
+  transition: border-color .2s, transform .3s var(--s-ease), box-shadow .3s var(--s-ease);
 }
-.card:hover .thumb, .card:focus-visible .thumb, .card.is-active .thumb { border-color: var(--c-accent); }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
-.card:hover .thumb img, .card.is-active .thumb img { transform: scale(1.03); }
+/* 触ると表紙が 1 枚めくれたように持ち上がる。portfolio / blog のカードと同じ動き */
+.card:hover .thumb, .card:focus-visible .thumb, .card.is-active .thumb {
+  border-color: var(--c-accent);
+  box-shadow: 5px 5px 0 var(--s-band);
+  transform: translate(-2px, -2px);
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s var(--s-ease); }
+.card:hover .thumb img, .card.is-active .thumb img { transform: scale(1.04); }
 .initials {
   font-family: var(--font-display);
   font-weight: 900;
@@ -270,7 +256,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   display: block;
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   /* 長い表題は 2 行で止める。格子の高さが揃わなくなるため */
   display: -webkit-box;
@@ -345,11 +331,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 /*
  * 方眼は body の背景画像。ここに背景色を敷いてフッターだけ白無地にする
  * （portfolio と同じ地）。
- * 地は画面幅いっぱいに敷きたいので、body の左右 20px を負のマージンで
- * 打ち消して全幅にし、中身は .inner で 820px に戻している。
+ * 地は画面幅いっぱいに敷き、中身は .s-shell で面の幅に戻している。
  */
-footer.site { margin: 96px -20px 0; border-top: 1px solid var(--c-border); padding: 48px 20px; background: var(--c-bg); }
-footer.site .inner { max-width: var(--w); margin: 0 auto; }
+footer.site { border-top: 1px solid var(--c-border); padding: 48px 0; background: var(--c-bg); }
 footer.site .cols { display: grid; gap: 56px; grid-template-columns: 1fr auto auto; }
 footer.site h2 { margin: 0; font-family: var(--font-mono); font-size: 10px; font-weight: 400; letter-spacing: 0.1em; color: var(--c-ink-3); }
 footer.site .who p:first-child { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
@@ -382,96 +366,48 @@ footer.site .legal a { display: inline; font-size: inherit; text-decoration: und
   font: inherit;
 }
 
+.tail { display: flex; justify-content: flex-end; margin-top: 40px; }
+.tail img { width: 84px; height: auto; }
+
 @media (max-width: 640px) {
-  header { padding: 64px 0 40px; }
-  header svg { display: none; }
   /* 格子は auto-fill なので列は勝手に減る。ここでは 2 列を保証するだけ */
-  #decks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  #decks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
   .hint { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
-  .card:hover, .card.is-active { transform: none; }
+  .thumb, .thumb img, .title, .filters button { transition: none; }
+  .card:hover .thumb, .card.is-active .thumb { transform: none; }
 }
-/* ---- 上の帯 ------------------------------------------------------ */
-/*
- * www / blog / admin と同じ形。行き先は引き出しに畳み、帯に出すのは
- * いまどこにいるかだけ。横に並べると、サイトごとに数が違って
- * 「同じ帯」に見えない。
- */
-.band { height: 6px; background: linear-gradient(90deg, var(--c-accent-soft), var(--c-accent), var(--c-accent-soft)); }
-
-.topbar {
-  position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--c-line);
-  background: color-mix(in srgb, var(--c-bg) 90%, transparent);
-  backdrop-filter: blur(8px);
-}
-.topbar .burger {
-  display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; padding: 0;
-  border: 1px solid var(--c-line); background: var(--c-bg);
-  color: var(--c-ink-2); cursor: pointer; transition: color .15s, border-color .15s;
-}
-.topbar .burger:hover { border-color: var(--c-accent); color: var(--c-accent-ink); }
-.topbar .burger span { position: relative; display: block; width: 16px; height: 9px; }
-.topbar .burger i { position: absolute; left: 0; right: 0; height: 1px; background: currentColor; }
-.topbar .burger i:nth-child(1) { top: 0; }
-.topbar .burger i:nth-child(2) { top: 4px; }
-.topbar .burger i:nth-child(3) { top: 8px; }
-.topbar .mark { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--c-ink); text-decoration: none; }
-.topbar .here { font-family: var(--font-mono); font-size: 11px; color: var(--c-ink-3); }
-
-#veil { position: fixed; inset: 0; z-index: 40; border: 0; padding: 0; background: color-mix(in srgb, var(--c-ink) 20%, transparent); cursor: pointer; }
-#veil[hidden] { display: none; }
-
-#drawer {
-  position: fixed; inset-block: 0; left: 0; z-index: 50;
-  display: flex; flex-direction: column;
-  width: 240px; overflow-y: auto;
-  border-right: 1px solid var(--c-line); background: var(--c-bg);
-  transform: translateX(-100%); transition: transform .2s;
-}
-#drawer.is-open { transform: translateX(0); }
-#drawer .head { display: flex; align-items: center; gap: 12px; padding: 24px 20px 20px; }
-#drawer .head a { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--c-ink); text-decoration: none; }
-/* 当たり判定を広げる。文字のままだと 13px 四方しか押せない */
-#drawer .head button { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: auto; border: 0; background: none; font-family: var(--font-mono); font-size: 15px; color: var(--c-ink-3); cursor: pointer; }
-#drawer ul { margin: 0; padding: 0 12px; list-style: none; }
-#drawer li a { display: block; padding: 8px 12px; font-size: 14px; color: var(--c-ink-2); text-decoration: none; transition: color .15s; }
-#drawer li a:hover { color: var(--c-accent-ink); }
-#drawer li a[aria-current="page"] { background: var(--c-accent-soft); color: var(--c-accent-ink); font-weight: 900; }
-#drawer .sites { margin-top: auto; border-top: 1px solid var(--c-line); padding: 20px 24px; }
-#drawer .sites p { margin: 0; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; color: var(--c-ink-3); }
-#drawer .sites ul { margin-top: 10px; padding: 0; }
-#drawer .sites a { padding: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--c-ink-3); }
 </style>
 </head>
 <body>
-  <div class="band"></div>
+  <div class="s-band"></div>
 
-  <header class="topbar">
-    <button type="button" class="burger" id="burger" aria-label="メニューを開く" aria-expanded="false">
+  <header class="s-topbar">
+    <button type="button" class="s-burger" id="burger" aria-label="メニューを開く" aria-expanded="false">
       <span aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
-    <a class="mark" href="/">slides</a>
-    <nav class="here" aria-label="現在地">/ 一覧</nav>
+    <a class="s-mark" href="/">slides</a>
+    <nav class="s-crumbs" aria-label="現在地"><span><span aria-hidden="true">/</span><b>一覧</b></span></nav>
+    <nav class="s-sites" aria-label="サイト">
+      <a href="${PORTFOLIO_URL}">portfolio</a>
+      <a href="https://blog.y4bu.net">blog</a>
+      <a href="/" aria-current="page">slides</a>
+    </nav>
   </header>
 
-  <button type="button" id="veil" aria-label="メニューを閉じる" hidden></button>
+  <button type="button" class="s-veil" id="veil" aria-label="メニューを閉じる" tabindex="-1"></button>
 
-  <nav id="drawer" inert>
-    <div class="head">
+  <nav class="s-drawer" id="drawer" inert>
+    <div class="s-drawer-head">
       <a href="/">slides</a>
       <button type="button" id="drawer-close" aria-label="メニューを閉じる">✕</button>
     </div>
-    <ul>
+    <ul class="s-drawer-nav">
       <li><a href="/" aria-current="page">一覧</a></li>
     </ul>
-    <div class="sites">
+    <div class="s-drawer-sites">
       <p>OTHER SITES</p>
       <ul>
         <li><a href="${PORTFOLIO_URL}">portfolio ↗</a></li>
@@ -480,10 +416,11 @@ footer.site .legal a { display: inline; font-size: inherit; text-decoration: und
     </div>
   </nav>
 
-  <div class="wrap">
-    <header>
-      <img class="mascot" src="/mascot/pose-flying.webp" alt="" width="96" height="96" loading="eager">
-      <h1>Slides<span class="jp">発表資料の置き場</span></h1>
+  <main class="s-shell">
+    <header class="s-hero">
+      <h1 class="s-title">Slides<span>発表資料の置き場</span></h1>
+      <p class="s-hero-meta">${String(decks.length).padStart(2, '0')} DECKS</p>
+      <span class="s-hero-mascot"><img src="/mascot/pose-flying-left.webp" alt="" width="132" height="132" loading="eager" style="width:100%;height:auto;display:block"></span>
     </header>
 
 ${tagBar(decks)}
@@ -496,10 +433,10 @@ ${decks.map((deck) => card(deck)).join('\n')}
     <div class="tail"><img src="/mascot/pose-celebrate.webp" alt="" width="96" height="96" loading="lazy"></div>
 
     <p class="hint"><kbd>j</kbd> <kbd>k</kbd> で選ぶ・<kbd>Enter</kbd> で開く</p>
-  </div>
+  </main>
 
     <footer class="site">
-      <div class="inner">
+      <div class="s-shell">
       <div class="cols">
         <div class="who">
           <p>y4bu.net</p>
@@ -541,7 +478,9 @@ ${VISIBLE_SNS.map((l) => `            <li><a href="${l.href}" target="_blank" re
     // 閉じているときは inert。画面の外に出しているだけなので、Tab で入れてしまう
     if (open) drawer.removeAttribute('inert')
     else drawer.setAttribute('inert', '')
-    veil.hidden = !open
+    // 幕は消さずに透明にしてある（ふわっと出すため）。出し入れは class で
+    veil.classList.toggle('is-open', open)
+    veil.tabIndex = open ? 0 : -1
     burger.setAttribute('aria-expanded', String(open))
   }
 
