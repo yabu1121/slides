@@ -2,7 +2,10 @@
 theme: default
 colorSchema: light
 title: DBMS、キモくね？
+draft: true
 titleTemplate: '%s'
+date: 2026-09-26
+event: テック文化祭（Findy）
 transition: fade
 mdc: true
 lineNumbers: false
@@ -188,157 +191,6 @@ layout: cover
   </div>
 
 </div>
-
----
-hideInToc: true
----
-
-# 目次
-
-<Toc :columns="1" :maxDepth="1" />
-
----
-layout: section
----
-
-# 自己紹介
-
----
-hideInToc: true
----
-
-<!--
-================================================================
- 自己紹介
-================================================================
- 名刺と同じ作り。空色の面、方眼紙、細くて字間の広いラテン。
- 手描きの線は使わない。
-
- ---- 置き方 --------------------------------------------------------
- 左  肩書き → 名前 → ローマ字 → ラベル + 内容 の 5 行
- 右  丸い顔だけ。後ろに面を敷かない
-
- 見出しは「自己紹介」ではなく名前そのもの。章扉が直前で名乗っているので
- ここで繰り返さない。
-
- ---- ラテン --------------------------------------------------------
- Space Grotesk の 300。字間を 0.3em まで開ける。
- 太字にしない。細くて広いから名刺の空気になる。
-
- ---- 大きさの付け方 ------------------------------------------------
- 名刺と同じで「小さい → 大きい」の落差で見せる。
-   肩書き   12px  細いラテン。名前の前に小さく置く
-   名前     36px  ここだけ重い。1 枚の主役
-   ローマ字 20px  細くて広い。名前を受ける
-   ラベル   12px  空色の濃い方。内容の上に置く
-   内容     20px  客席から読める大きさ。ラベルより少し右へ下げる
- 12 と 36 を隣に置くのが効く。中間のサイズで埋めない。
-
- ---- 右 ------------------------------------------------------------
- 丸い顔を 1 つ置くだけ。後ろに面や図形を敷かない。地の方眼に直接置く。
- 高さはスライドの上下中央。top の値はそれに合わせた実測値なので、
- 名前の行数を変えたら中央に戻るよう取り直す。
- 写真にするときは枠の中のコメントの img を出してアイコンの div を消す。
- 写真は正方形。
-
- ---- 5 つの項目 ----------------------------------------------------
- 出身地 / 経歴 / 長所 / 趣味 / 最近 の順で固定。
- ラベルを上、その少し右下に内容を置く。横に並べない。
- ラベルは 12px の空色の濃い方。内容は 20px の黒。
- 内容は短い 1 文でよい。ただし 1 行に収める。
- 折り返すと 5 つ入らなくなるので、入らないなら文を削る。
-
- ---- 動き ----------------------------------------------------------
- v-motion で自動。顔 → ローマ字 → 5 行 の順。
- delay は 80 / 170 / 300 / 420 / 490 / 560 / 630 / 700。
- 肩書きは h1 の直前に普通に流して置く。絶対配置にすると h1 に重なる。
-================================================================
--->
-
-<div class="u-12 mb-1" style="font-family: 'Space Grotesk', sans-serif; font-weight: 300; letter-spacing: 0.3em; color: var(--c-accent-ink)">SOFTWARE ENGINEER</div>
-
-# 那須 隼人
-
-<div class="relative h-[400px] -mt-2">
-  <div class="absolute left-0 top-[2px] u-20" style="font-family: 'Space Grotesk', sans-serif; font-weight: 300; letter-spacing: 0.3em; color: var(--c-ink-2)" v-motion :initial="{ y: 12, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 170, duration: 620 } }">HAYATO NASU</div>
-  <div class="absolute left-0 top-[78px] w-[510px] flex flex-col gap-3">
-    <div v-motion :initial="{ y: 10, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 420, duration: 560 } }">
-      <div class="u-12" style="color: var(--c-accent-ink); letter-spacing: 0.14em">所属</div>
-      <div class="u-20 pl-7" style="margin-top: 1px">芝浦工業大学 情報工学コース 3 年</div>
-    </div>
-    <div v-motion :initial="{ y: 10, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 490, duration: 560 } }">
-      <div class="u-12" style="color: var(--c-accent-ink); letter-spacing: 0.14em">いま</div>
-      <div class="u-20 pl-7" style="margin-top: 1px">Findy でインターン中 あと 4 日間</div>
-    </div>
-    <div v-motion :initial="{ y: 10, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 560, duration: 560 } }">
-      <div class="u-12" style="color: var(--c-accent-ink); letter-spacing: 0.14em">技術</div>
-      <div class="u-20 pl-7" style="margin-top: 1px">普段はバックエンドを触っています</div>
-    </div>
-    <div v-motion :initial="{ y: 10, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 630, duration: 560 } }">
-      <div class="u-12" style="color: var(--c-accent-ink); letter-spacing: 0.14em">趣味</div>
-      <div class="u-20 pl-7" style="margin-top: 1px">ギターと、歌を聴くこと</div>
-    </div>
-    <div v-motion :initial="{ y: 10, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 700, duration: 560 } }">
-      <div class="u-12" style="color: var(--c-accent-ink); letter-spacing: 0.14em">苦手</div>
-      <div class="u-20 pl-7" style="margin-top: 1px">AI を使うのが下手です</div>
-    </div>
-  </div>
-  <div class="absolute right-[76px] top-[24px] w-[250px] h-[250px] rounded-full overflow-hidden flex items-center justify-center" style="background: var(--c-ink)" v-motion :initial="{ y: 34, opacity: 0 }" :enter="{ y: 0, opacity: 1, transition: { delay: 80, type: 'spring', stiffness: 190, damping: 18 } }">
-    <!-- 写真にするなら、下の 1 行をこれに置き換える -->
-    <!-- <img src="/me.png" class="w-full h-full object-cover" /> -->
-    <div class="i-ph-user-fill w-[132px] h-[132px]" style="color: var(--c-bg)"></div>
-  </div>
-</div>
-
----
-layout: section
----
-
-# 文字
----
-layout: section
-hideInToc: true
----
-
-# まず
-
----
-hideInToc: true
----
-
-# LT 選手権
-
-<div class="mt-12 w-[760px]">
-  <div class="u-12 u-label">テーマ</div>
-  <div class="u-20 mt-2 font-bold">人生で一番、時間と情熱を注ぎ込んだ技術やプロダクト開発</div>
-</div>
-
-<div class="mt-10 u-16 u-muted w-[760px]">あなたがこれまで一番情熱と時間を注ぎ込んできたリアルな体験談を、公募で申し込みいただいた学生に熱く語っていただきます</div>
-
----
-hideInToc: true
----
-
-# タイムテーブル
-
-<div class="mt-12">
-
-| 時間 | タイトル | 話す人 |
-| --- | --- | --- |
-| 15:55 – 16:00 | React でアプリを作った！ …で、次なにする？ | markun4649 |
-| 16:00 – 16:05 | DBMS、キモくね？ | はやと |
-| 16:05 – 16:10 | 現在進行系の人生最大規模の開発 | あひる |
-
-</div>
-
-<div class="mt-12 u-16 u-muted">前後がプロダクト開発の話で、まんなかだけ DBMS の内部の話になります</div>
-
----
-layout: section
-hideInToc: true
----
-
-# 気にせず行きましょう
 
 ---
 layout: section

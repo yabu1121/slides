@@ -10,6 +10,8 @@
   それと締め（class: ending）には出さない。
   表紙に番号があると資料っぽくなり、章扉は静けさが役目なので何も足さない。
   締めに番号があると、まだ続きがあるように見える。
+  画像だけのページ（layout: image）にも出さない。PDF から持ってきたデッキで、
+  元の絵の上に番号が重なるため。
 
   MEMO: 右下・12px・番号だけ、は自分の判断。
         「12 / 52」のように総数を出す案もあるが、
@@ -25,7 +27,7 @@ const { currentSlideNo, currentSlideRoute } = useNav()
 const hidden = computed(() => {
   const fm = currentSlideRoute.value?.meta?.slide?.frontmatter as any
   // 締めのページは class: ending を付けて番号を消す
-  return fm?.layout === 'cover' || fm?.layout === 'section' || String(fm?.class ?? '').includes('ending')
+  return fm?.layout === 'cover' || fm?.layout === 'image' || fm?.layout === 'section' || String(fm?.class ?? '').includes('ending')
 })
 </script>
 

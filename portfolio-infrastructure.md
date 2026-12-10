@@ -2,7 +2,9 @@
 theme: default
 colorSchema: light
 title: インフラ構成の変更
+summary: ポートフォリオを用途ごとのドメインに分け、表示するものを管理画面から決める形にした。データベースを東京へ移し、往復は 2758ms から 14ms になった。
 titleTemplate: '%s'
+date: 2026-10-29
 transition: fade
 mdc: true
 lineNumbers: false
@@ -178,7 +180,7 @@ layout: cover
 
   <div class="absolute left-16 bottom-16 flex items-baseline gap-6 u-12 u-faint">
     <span>なすはやと</span>
-    <span>YYYY/MM/DD</span>
+    <span>2026/10/29</span>
   </div>
 
 </div>

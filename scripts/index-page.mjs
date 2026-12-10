@@ -10,7 +10,9 @@
  *
  * 遊びは 2 つだけ。増やすと方眼の上が散らかる。
  *   1. カードに重なる連番。hover で空色に変わる
- *   2. j / k で選べる。キーボードだけで開ける
+ *   2. 触ったデッキが右の「のぞき窓」に大きく出る（表紙・題・日付・概要）
+ *
+ * 概要は .md の frontmatter の summary。無ければ出さない。
  */
 
 /*
@@ -77,7 +79,7 @@ const tagBar = (decks) => {
   for (const deck of decks) {
     for (const tag of deck.tags ?? []) count.set(tag, (count.get(tag) ?? 0) + 1)
   }
-  if (!count.size) return ''
+  // タグが 1 つも無くても ALL だけは出す。blog と同じ帯の形を保つため
 
   const sorted = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
 
@@ -100,8 +102,21 @@ const card = (deck) => {
   // 絞り込みに使うので、タグを小文字にして data に持たせる
   const data = escapeHtml((deck.tags ?? []).map((t) => t.toLowerCase()).join('\n'))
 
-  return `      <li data-tags="${data}">
-        <a class="card" href="/${deck.slug}/">
+  // 右ののぞき窓に出す中身。カードには入りきらないので data に持たせる
+  const peek = [
+    ['title', deck.title ?? deck.slug],
+    ['date', deck.date ? deck.date.replace(/-/g, '.') : ''],
+    ['event', deck.event ?? ''],
+    ['summary', deck.summary ?? ''],
+    ['thumb', deck.hasThumb ? `/thumbs/${deck.slug}.png` : ''],
+    // 窓に出す表記そのまま。絞り込み用の data-tags（小文字）とは別に持つ
+    ['labels', (deck.tags ?? []).join('\n')],
+  ]
+    .map(([k, v]) => `data-${k}="${escapeHtml(v)}"`)
+    .join(' ')
+
+  return `      <li data-tags="${data}" ${peek}>
+        <a class="card" href="/${deck.slug}/" title="${escapeHtml(deck.title ?? deck.slug)}">
           <span class="thumb">${thumb}</span>
           <span class="body">
             <span class="title">${escapeHtml(deck.title ?? deck.slug)}</span>
@@ -109,13 +124,43 @@ const card = (deck) => {
               ${deck.date ? `<time datetime="${escapeHtml(deck.date)}">${escapeHtml(deck.date.replace(/-/g, '.'))}</time>` : ''}
               ${deck.event ? `<span class="event">${escapeHtml(deck.event)}</span>` : ''}
             </span>
-          ${(deck.tags ?? []).length
-            ? `<span class="tags">${deck.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</span>`
-            : ''}
           </span>
           <span class="arrow" aria-hidden="true">→</span>
         </a>
       </li>`
+}
+
+/*
+ * のぞき窓。最初は先頭（いちばん新しい）デッキを出しておき、
+ * 触ったカードの data-* で差し替える。差し替えは下の <script>。
+ */
+const searchForm = (cls) => `<form class="search ${cls}" role="search">
+        <input type="search" class="q" placeholder="スライドを検索" aria-label="スライドを検索" autocomplete="off">
+        <button type="submit">検索</button>
+      </form>`
+
+const peekPanel = (deck) => {
+  const date = deck?.date ? deck.date.replace(/-/g, '.') : ''
+  const body = deck
+    ? `        <div class="peek" id="peek" aria-live="polite">
+          <a class="card" id="peek-link" href="/${deck.slug}/">
+            <span class="thumb">${deck.hasThumb ? `<img id="peek-img" src="/thumbs/${deck.slug}.png" alt="">` : `<img id="peek-img" alt="" hidden>`}</span>
+          </a>
+          <p class="peek-title" id="peek-title">${escapeHtml(deck.title ?? deck.slug)}</p>
+          <p class="meta">
+            <time id="peek-date"${date ? '' : ' hidden'}>${escapeHtml(date)}</time>
+            <span class="event" id="peek-event"${deck.event ? '' : ' hidden'}>${escapeHtml(deck.event ?? '')}</span>
+          </p>
+          <p class="peek-summary" id="peek-summary"${deck.summary ? '' : ' hidden'}>${escapeHtml(deck.summary ?? '')}</p>
+          <p class="tags" id="peek-tags"${(deck.tags ?? []).length ? '' : ' hidden'}>${(deck.tags ?? []).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</p>
+          <a class="peek-open" id="peek-open" href="/${deck.slug}/">スライドを開く →</a>
+        </div>`
+    : ''
+  return `      <aside class="pane">
+        <div class="pane-in">
+${body}
+        </div>
+      </aside>`
 }
 
 export const renderIndex = (decks) => `<!doctype html>
@@ -144,10 +189,11 @@ export const renderIndex = (decks) => `<!doctype html>
 <style>
 :root {
   --c-bg: #ffffff;
+  --c-surface: #f7f8fa;
   --c-ink: #16191d;
-  --c-ink-2: #4b5563;
-  --c-ink-3: #8b949e;
-  --c-border: #e4e7eb;
+  --c-ink-2: #374151;
+  --c-ink-3: #5f6b7a;
+  --c-border: #d4d9df;
   --c-accent: #5bc5e8;
   --c-accent-ink: #1b7ea3;
   --c-accent-soft: #e6f6fc;
@@ -194,7 +240,7 @@ ${SHELL_CSS}
  * 面。**flex: 1 が要る。** body を縦の flex にしたので、ここが伸びて
  * フッターを下まで押す。
  */
-main.s-shell { flex: 1 0 auto; padding-bottom: 96px; }
+main.s-shell { flex: 1 0 auto; }
 
 /* ---- カード ----------------------------------------------------- */
 /*
@@ -202,12 +248,77 @@ main.s-shell { flex: 1 0 auto; padding-bottom: 96px; }
  * 横長に置くと数が増えるほど画面を送るだけになる。
  * 1 枚の幅は 240px から。入るだけ並べて、余りは伸ばす。
  */
+/*
+ * 左に検索・カテゴリ・格子、右に触ったデッキを大きく出す。blog の一覧と同じ形。
+ *
+ * **右は箱にも列にもしない。** 地の色も枠も付けず、方眼の上にそのまま置く。
+ * 灰色の列にすると、全幅のフッターに途中で断ち切られて中途半端に見えるため。
+ * 狭い画面では右を出さない。
+ */
+.browse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 34%);
+  gap: 56px;
+}
+.list { min-width: 0; padding: 40px 0 96px; }
+.search-top { max-width: 28rem; }
 #decks {
   list-style: none; margin: 0; padding: 0;
   display: grid;
-  /* 1 枚 220px から。面が 72rem なので広い画面で 4 枚並ぶ。表紙の字が読める大きさ */
+  /* 1 枚 220px から。画面いっぱいに使うので、広い画面ほど列が増える */
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 28px 20px;
+  gap: 24px 16px;
+}
+
+/*
+ * 中身は送っても上に留まる。ただし留まれるのは一覧の下端までなので、
+ * 一覧の下に中身 1 枚ぶんの余白を取り（.list の padding-bottom）、
+ * 最後の行を触っても中身が切れないようにする。
+ */
+.pane-in {
+  position: sticky; top: 58px;
+  max-height: calc(100vh - 58px);
+  overflow: hidden;
+  padding: 40px 0;
+}
+.peek-title {
+  margin: 24px 0 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 26px;
+  line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.peek .meta { margin-top: 10px; font-size: 12px; }
+.peek-summary {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--c-ink-2);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.peek .tags { margin-top: 14px; }
+.peek .tag { font-size: 11px; }
+.peek-open {
+  display: inline-block;
+  margin-top: 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--c-accent-ink);
+  text-decoration: none;
+}
+.peek-open:hover { text-decoration: underline; }
+.peek [hidden] { display: none; }
+/* 面の表紙は格子のカードと違って持ち上げない。動くのは左だけ */
+.peek .card:hover .thumb { transform: none; box-shadow: none; }
+
+@media (min-width: 961px) {
+  .list { padding-bottom: min(calc(20vw + 320px), calc(100vh - 120px)); }
+}
+@media (max-width: 960px) {
+  .browse { grid-template-columns: 1fr; }
+  .pane { display: none; }
 }
 
 .card {
@@ -258,16 +369,18 @@ main.s-shell { flex: 1 0 auto; padding-bottom: 96px; }
   font-weight: 900;
   font-size: 14px;
   line-height: 1.5;
-  /* 長い表題は 2 行で止める。格子の高さが揃わなくなるため */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  /* 長い表題は 1 行で畳む。全文は title 属性で出る。格子の高さと並びを揃えるため */
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
   transition: color .18s;
 }
 .card:hover .title, .card:focus-visible .title, .card.is-active .title { color: var(--c-accent-ink); }
 .meta {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  /* 日付と場所も 1 行に収める。場所が長ければ場所の側を畳む */
+  display: flex; align-items: center; gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
   margin-top: 5px;
   font-size: 11px;
   color: var(--c-ink-3);
@@ -278,6 +391,9 @@ main.s-shell { flex: 1 0 auto; padding-bottom: 96px; }
   background: var(--c-accent-soft);
   color: var(--c-accent-ink);
   font-size: 10px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 矢印は出さない。格子では 1 枚ずつに付けると点が散らかる */
@@ -285,7 +401,7 @@ main.s-shell { flex: 1 0 auto; padding-bottom: 96px; }
 
 /* ---- タグ -------------------------------------------------------- */
 /* 囲いは付けない。格子では 1 枚ずつに箱が増えて散らかる */
-.tags { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 6px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0 0; }
 .tag {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -351,28 +467,28 @@ footer.site .legal a { display: inline; font-size: inherit; text-decoration: und
   footer.site .elsewhere ul { grid-template-columns: 1fr 1fr; gap: 8px 24px; }
 }
 
-/* ---- 遊び 3 のヒント -------------------------------------------- */
-.hint {
-  margin: 44px 0 0;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--c-ink-3);
+/* ---- 上の帯（左にカテゴリ、右に検索） --------------------------- */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 16px 0 24px; }
+.toolbar .filters { margin: 0; }
+.search { display: flex; }
+.search input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--c-border); background: var(--c-bg);
+  padding: 8px 12px; font: inherit; font-size: 13px; color: inherit;
+  outline: none; transition: border-color .15s;
 }
-.hint kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--c-border);
-  background: var(--c-bg);
-  font: inherit;
+.search input:focus { border-color: var(--c-accent); }
+.search button {
+  flex-shrink: 0;
+  border: 1px solid var(--c-border); border-left: 0; background: var(--c-bg);
+  padding: 0 16px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em;
+  color: var(--c-ink-3); cursor: pointer; transition: color .15s, border-color .15s;
 }
-
-.tail { display: flex; justify-content: flex-end; margin-top: 40px; }
-.tail img { width: 84px; height: auto; }
+.search button:hover { border-color: var(--c-accent); color: var(--c-accent-ink); }
 
 @media (max-width: 640px) {
   /* 格子は auto-fill なので列は勝手に減る。ここでは 2 列を保証するだけ */
   #decks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
-  .hint { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -416,27 +532,31 @@ footer.site .legal a { display: inline; font-size: inherit; text-decoration: und
     </div>
   </nav>
 
-  <main class="s-shell">
-    <header class="s-hero">
-      <h1 class="s-title">Slides<span>発表資料の置き場</span></h1>
-      <p class="s-hero-meta">${String(decks.length).padStart(2, '0')} DECKS</p>
-      <span class="s-hero-mascot"><img src="/mascot/pose-flying-left.webp" alt="" width="132" height="132" loading="eager" style="width:100%;height:auto;display:block"></span>
-    </header>
-
+  <main class="s-shell s-wide">
+    <!--
+      表題は上の帯（slides / 一覧）に出ているので、大きな表題は置かない。
+      左上に検索、その下にカテゴリ。blog の一覧と同じ並び・同じ大きさ。
+    -->
+    <div class="browse">
+      <div class="list">
+      ${searchForm('search-top')}
+        <div class="toolbar">
 ${tagBar(decks)}
-    <ul id="decks">
+        </div>
+        <ul id="decks">
 ${decks.map((deck) => card(deck)).join('\n')}
-    </ul>
+        </ul>
 
-    <p class="empty" id="empty" hidden>このタグのスライドはありません</p>
+        <p class="empty" id="empty" hidden>条件に合うスライドはありません</p>
+      </div>
 
-    <div class="tail"><img src="/mascot/pose-celebrate.webp" alt="" width="96" height="96" loading="lazy"></div>
+${peekPanel(decks[0])}
+    </div>
 
-    <p class="hint"><kbd>j</kbd> <kbd>k</kbd> で選ぶ・<kbd>Enter</kbd> で開く</p>
   </main>
 
     <footer class="site">
-      <div class="s-shell">
+      <div class="s-shell s-wide">
       <div class="cols">
         <div class="who">
           <p>y4bu.net</p>
@@ -467,6 +587,8 @@ ${VISIBLE_SNS.map((l) => `            <li><a href="${l.href}" target="_blank" re
       </div>
     </footer>
 
+
+
 <script>
   // 上の帯の引き出し。www / blog / admin と同じ振る舞い
   const burger = document.getElementById('burger')
@@ -496,10 +618,13 @@ ${VISIBLE_SNS.map((l) => `            <li><a href="${l.href}" target="_blank" re
     at = Math.max(0, Math.min(cards.length - 1, at < 0 ? 0 : at + step))
     cards.forEach((c, i) => c.classList.toggle('is-active', i === at))
     cards[at].scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    show(cards[at])
   }
 
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
+    // 検索欄に打っている間は j / k を奪わない
+    if (e.target.closest && e.target.closest('input, textarea')) return
     if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1) }
     else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1) }
     else if (e.key === 'Enter' && at >= 0) cards[at].click()
@@ -511,49 +636,98 @@ ${VISIBLE_SNS.map((l) => `            <li><a href="${l.href}" target="_blank" re
    * 選んだものは ?tag= に残すので、URL をそのまま渡せる。
    */
   const filters = document.getElementById('filters')
-  if (filters) {
-    const items = [...document.querySelectorAll('#decks > li')]
-    const empty = document.getElementById('empty')
+  const items = [...document.querySelectorAll('#decks > li')]
+  const empty = document.getElementById('empty')
+  // 検索欄は 2 つある（広い画面は右の面、狭い画面は左の帯）。打った方の値で絞り、もう片方にも写す
+  const qs = [...document.querySelectorAll('.search .q')]
+  let query = ''
+  let tag = ''
 
-    const apply = (tag) => {
-      let shown = 0
-      for (const li of items) {
-        // data-tags は小文字の改行区切り。部分一致を避けるため行で比べる
-        const has = !tag || (li.dataset.tags || '').split('\\n').includes(tag)
-        li.hidden = !has
-        if (has) shown++
-      }
-      empty.hidden = shown > 0
-      for (const b of filters.querySelectorAll('button')) {
-        b.setAttribute('aria-pressed', String(b.dataset.tag === tag))
-      }
-      // 隠れたカードが選ばれたままにならないよう、キーボードの選択は解除する
-      at = -1
-      cards.forEach((c) => c.classList.remove('is-active'))
+  const apply = () => {
+    const words = query.trim().toLowerCase().split(/\\s+/).filter(Boolean)
+    let shown = 0
+    for (const li of items) {
+      const d = li.dataset
+      // data-tags は小文字の改行区切り。部分一致を避けるため行で比べる
+      const tagOk = !tag || (d.tags || '').split('\\n').includes(tag)
+      // 検索は題・概要・場所・タグのどれかに全部の語が入っていれば当たり
+      const hay = [d.title, d.summary, d.event, d.tags].join(' ').toLowerCase()
+      const qOk = words.every((w) => hay.includes(w))
+      li.hidden = !(tagOk && qOk)
+      if (!li.hidden) shown++
     }
+    empty.hidden = shown > 0
+    for (const b of filters.querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(b.dataset.tag === tag))
+    }
+    // 隠れたカードが選ばれたままにならないよう、キーボードの選択は解除する
+    at = -1
+    cards.forEach((c) => c.classList.remove('is-active'))
+    // 窓には見えている先頭を出す
+    const first = items.find((li) => !li.hidden)
+    if (first) show(first.querySelector('.card'))
+  }
 
-    filters.addEventListener('click', (e) => {
-      const button = e.target.closest('button')
-      if (!button) return
-      // 同じものをもう一度押したら解除
-      const next = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.tag
-      const url = new URL(location.href)
-      if (next) url.searchParams.set('tag', next)
-      else url.searchParams.delete('tag')
-      history.replaceState(null, '', url)
-      apply(next)
+  // 同じものをもう一度押したら解除。選んだものは ?tag= に残す
+  filters.addEventListener('click', (e) => {
+    const button = e.target.closest('button')
+    if (!button) return
+    tag = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.tag
+    const url = new URL(location.href)
+    if (tag) url.searchParams.set('tag', tag)
+    else url.searchParams.delete('tag')
+    history.replaceState(null, '', url)
+    apply()
+  })
+
+  // 打つたびに絞る。静的な 1 枚のページなので、送信してもページは移らない
+  for (const input of qs) {
+    input.addEventListener('input', () => {
+      query = input.value
+      for (const other of qs) if (other !== input) other.value = query
+      apply()
     })
+  }
+  for (const form of document.querySelectorAll('form.search')) {
+    form.addEventListener('submit', (e) => { e.preventDefault(); apply() })
+  }
 
-    const initial = (new URLSearchParams(location.search).get('tag') || '').toLowerCase()
-    // URL に知らないタグが入っていたら全部出す
-    if (initial && filters.querySelector('button[data-tag="' + CSS.escape(initial) + '"]')) apply(initial)
+  const initial = (new URLSearchParams(location.search).get('tag') || '').toLowerCase()
+  // URL に知らないタグが入っていたら全部出す
+  // show はこの下で定義しているので、読み終わってから当てる
+  if (initial && filters.querySelector('button[data-tag="' + CSS.escape(initial) + '"]')) queueMicrotask(() => { tag = initial; apply() })
+
+  // 触ったデッキを右ののぞき窓に出す。中身は li の data-* に持たせてある
+  const peekEl = document.getElementById('peek')
+  const show = (card) => {
+    if (!peekEl) return
+    const d = card.parentElement.dataset
+    const href = card.getAttribute('href')
+    const img = document.getElementById('peek-img')
+    if (d.thumb) { img.src = d.thumb; img.hidden = false } else img.hidden = true
+    document.getElementById('peek-title').textContent = d.title
+    for (const k of ['date', 'event', 'summary']) {
+      const el = document.getElementById('peek-' + k)
+      el.textContent = d[k] || ''
+      el.hidden = !d[k]
+    }
+    const tagsEl = document.getElementById('peek-tags')
+    const labels = (d.labels || '').split('\\n').filter(Boolean)
+    tagsEl.replaceChildren(...labels.map((t) => Object.assign(document.createElement('span'), { className: 'tag', textContent: t })))
+    tagsEl.hidden = labels.length === 0
+    document.getElementById('peek-link').href = href
+    document.getElementById('peek-open').href = href
   }
 
   // マウスで触ったらキーボードの選択は解除する。2 つ光っていると分からない
-  cards.forEach((c, i) => c.addEventListener('mouseenter', () => {
-    at = i
-    cards.forEach((x, j) => x.classList.toggle('is-active', j === i))
-  }))
+  cards.forEach((c, i) => {
+    c.addEventListener('mouseenter', () => {
+      at = i
+      cards.forEach((x, j) => x.classList.toggle('is-active', j === i))
+      show(c)
+    })
+    c.addEventListener('focus', () => show(c))
+  })
 </script>
 ${consentSnippet({ kind: 'page', target: 'slides:/' })}
 ${insightsSnippet()}
